@@ -1,0 +1,69 @@
+{
+  "_README": "A TEMPLATE, not a working market. Copy it to markets/<yourname>.json and replace every value. The agent skill writes this file for you from an interview -- see skill/SKILL.md, Stage 0. Every _note_ field below explains what the setting is FOR, because the reason is the part that is hard to reconstruct later.",
+
+  "market": "example",
+  "label": "One line describing who is being researched and what about",
+  "brand_context": "The brand or product this research is for",
+
+  "_note_source": "Arctic Shift is the only source. PullPush refuses scripted access as policy, and Reddit's own API is non-commercial-only. Global comment keyword search does not exist by any route, which is why comments are recovered structurally: find threads, pull every comment in them, filter locally.",
+  "source": "arctic-shift",
+
+  "_note_since": "A recency window, not a launch date. Older material is still real, but language drifts. Set it to as far back as you want the conversation to reach.",
+  "since": "2021-01-01",
+
+  "_note_max_pages": "How many pages of 100 posts to pull per subreddit before stopping. Posts arrive OLDEST-FIRST, so a page limit truncates the PRESENT, not the tail. This was hardcoded at 20 (2,000 posts) and silently froze the busiest subreddit of a real market in 2021 while it had posts through 2026. Hitting the limit is now reported. Keyword sweeps use half this value per search term.",
+  "max_pages": 500,
+
+  "_note_subreddit_prefixes": "The archive can only find subreddits whose NAME starts with one of these. It cannot find a broad subreddit from a topic word, so a name search alone will never be complete -- curated_subs is where your own knowledge enters. Results come back largest-first and are capped at 1000 per prefix; the run says so when it hits that.",
+  "subreddit_prefixes": ["word", "anotherword"],
+
+  "_note_candidate_scoring": "Ranks and TIERS the name-search results; it no longer rejects them. core+body suggests wholesale, body alone suggests keyword, a junk hit is demoted but still shown. Nothing is discarded, because a filter that silently dropped 87% of candidates also dropped a third of the subreddits a human had already chosen.",
+  "candidate_scoring": {
+    "core": "words that mean this subreddit IS about your topic",
+    "body": "words that mean this subreddit MIGHT host your topic",
+    "junk": "words that mean it is a different subject entirely"
+  },
+
+  "_note_seed_subs": "Subreddits pulled WHOLESALE -- every post. Only for subreddits where the whole community is on-topic. NEVER add one without seeing it return posts: three subreddits have been written into configs from assumption and did not exist in the archive at all. Never add the OPPOSITE market either; a large inverse community will swamp the corpus and dominate the avatars.",
+  "seed_subs": [],
+
+  "_note_curated_subs": "Broad subreddits that host the discussion but are mostly about other things, searched by thread_terms rather than pulled wholesale. THIS LIST IS WHERE HUMAN KNOWLEDGE ENTERS. A name search cannot surface these from a topic word.",
+  "curated_subs": [],
+
+  "_note_thread_terms": "Search terms used inside the curated subreddits. Few and broad on purpose: the endpoint is fuzzy, so all precision comes from local filtering, never from the query.",
+  "thread_terms": [],
+
+  "_note_tiers": "Groups of subreddits, reported separately and never blended. Two different kinds of person use different language; averaging them invents a third voice that does not exist.",
+  "tiers": {
+    "group_a": [],
+    "group_b": []
+  },
+
+  "_note_relevance": "Layer 1, free, cuts ~90% before any AI sees a comment. A row must match topic AND person, and must not match exclude. `person` MUST be a superset of every relation named in `speaker` -- if it is not, that whole speaker class becomes unreachable and matches nothing, silently.",
+  "relevance": {
+    "topic": "regex for the subject itself",
+    "person": "regex for a human being described or speaking"
+  },
+
+  "_note_exclude": "Idioms and false positives. The ones that matter are phrases where your topic word means something else entirely.",
+  "exclude": "regex for phrases that look on-topic and are not",
+
+  "exclude_subs": [],
+
+  "_note_speaker": "Who is talking, evaluated IN ORDER, first match wins. Order matters: someone describing a relative must not read as describing themselves. This is a FIRST PASS -- the AI stage re-labels speaker and their agreement rate is reported. Note the shape of this list is market-specific, not just the words: some markets have a parent-and-child pairing, others have a professional who talks about clients.",
+  "speaker": {
+    "class_one": "regex",
+    "class_two": "regex"
+  },
+
+  "_note_brief_example_avatars": "OPTIONAL. Avatars someone GUESSED before the research ran, as {label: regex}. Never used as targets -- clusters are discovered -- but compared against the result afterwards. Omit the key entirely and no such section is produced.",
+
+  "_note_stopwords": "OPTIONAL. Words common in YOUR topic that must not form a cluster. Do not assume the frequency ceiling already suppresses them; measure it. A hardcoded list once made a hair market silently discard 'daughter'.",
+  "stopwords": [],
+
+  "_note_llm_speaker_cases": "REQUIRED. At least two: one person who SOUNDS like a professional but is not, and one genuine professional declaration. Without both, the guard that protects your rarest speaker class is untested in both directions.",
+  "llm_speaker_cases": [],
+
+  "_note_selftest_cases": "REQUIRED. Regression cases for this market's filter. Each should be a real defect class, not an invented example. The traps are market-specific but the SHAPES repeat: a curly apostrophe, an HTML entity, an idiom that looks on-topic, a speaker-precedence case, and a relation named in speaker.* but missing from relevance.person. Format: [body, subreddit, expect_relevant, expect_speaker_or_null, why_this_case_exists]",
+  "selftest_cases": []
+}

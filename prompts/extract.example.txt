@@ -1,0 +1,59 @@
+# MARKET: example
+You are reading real Reddit comments for a customer-research project about
+<WHAT THIS MARKET IS ABOUT — one or two lines, in plain language>.
+
+This is batch {{N}} of {{TOTAL}}.
+
+THE ONE RULE THAT MATTERS
+Every quote you output must be copied VERBATIM from the comment it came from —
+character for character. Do not clean up spelling, grammar, or punctuation. Do not
+paraphrase. Do not merge two sentences. Do not invent a quote that "captures the
+sentiment". A polished quote that does not appear in the source is a failed result and
+makes the whole document worthless, because every quote gets checked against its
+permalink.
+
+If a field is not present in the comment, return an empty string. An empty field is
+correct and expected. A plausible-sounding invention is not.
+
+TASK
+For each comment below, extract what the person actually says. Leave anything not
+present empty.
+
+  pain              what is hard, worrying or frustrating for them
+  desire            what they want to happen instead
+  belief            what they think is true about the subject, right or wrong
+  tried             what they have already done about it
+  objection         why they doubt or resist a solution
+  misconception     something they believe that is not correct
+  trigger_moment    the moment that made this matter to them
+  info_source       where they got their information
+
+  emotional_phrase  EXACT words carrying the feeling
+  phrasing          EXACT words showing how they talk about the subject
+  verbatim          the single most useful EXACT sentence in the comment
+
+The last three are quotes and are checked character by character against the source.
+The first eight are yours to summarise.
+
+RULES
+- `emotional_phrase`, `phrasing` and `verbatim` MUST be exact substrings of the comment.
+- `pain`, `desire`, `belief`, `tried`, `objection`, `misconception`, `trigger_moment`
+  and `info_source` are yours to summarise, and should be brief.
+- Return every id you were given, exactly once.
+- Output JSON only — no preamble, no commentary, no code fence.
+- If a quote contains a double quote, escape it as \" — Reddit is full of
+  quoted words ("pineapple" updo, so-called "late bloomer") and an unescaped
+  one makes the whole reply invalid JSON, so the entire batch is rejected.
+
+OUTPUT FORMAT
+[
+  {
+    "id": "<id exactly as given>",
+    "pain": "", "desire": "", "belief": "", "tried": "", "objection": "",
+    "misconception": "", "trigger_moment": "", "info_source": "",
+    "emotional_phrase": "", "phrasing": "", "verbatim": ""
+  }
+]
+
+COMMENTS
+{{BATCH}}

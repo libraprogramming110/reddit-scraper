@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reddit customer research</title>
+<style>
+:root{
+  --bg:#0f1115; --panel:#161923; --line:#242938; --ink:#e7e9ee; --dim:#9aa3b2;
+  --accent:#6ea8ff; --good:#4ec9a0; --warn:#e0a458; --bad:#e06c75;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#f6f7f9; --panel:#fff; --line:#e2e5ea; --ink:#1a1d23; --dim:#5d6674;
+         --accent:#2563eb; --good:#0f9d76; --warn:#b26a00; --bad:#c0392b; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+     font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px;
+       border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:9}
+h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.2px}
+select,input,button,textarea{font:inherit;color:inherit;background:var(--bg);
+  border:1px solid var(--line);border-radius:7px;padding:7px 10px}
+button{cursor:pointer;background:var(--panel)}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:transparent;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav button{border:1px solid transparent;background:transparent;color:var(--dim);padding:6px 12px}
+nav button.on{color:var(--ink);background:var(--bg);border-color:var(--line)}
+main{padding:20px;max-width:1180px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;
+      padding:16px 18px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.muted{color:var(--dim)}
+.tiny{font-size:12.5px}
+h2{font-size:14px;margin:0 0 10px;font-weight:650}
+h3{font-size:13px;margin:16px 0 6px;font-weight:650;color:var(--dim);
+   text-transform:uppercase;letter-spacing:.6px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;
+      border:1px solid var(--line);color:var(--dim)}
+.pill.on{color:var(--good);border-color:var(--good)}
+.pill.run{color:var(--warn);border-color:var(--warn)}
+/* The grid track and every flex child need min-width:0, or a long description
+   refuses to shrink and spills across neighbouring cards. Flex and grid items
+   default to min-width:auto, which means "never smaller than my content". */
+.grid > *{min-width:0}
+label.sub{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;
+  border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg);
+  min-width:0;overflow:hidden}
+label.sub:hover{border-color:var(--accent)}
+label.sub input{margin-top:3px;flex:none}
+label.sub > span{min-width:0;flex:1 1 auto;overflow:hidden}
+label.sub .n{font-weight:600;display:block;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+label.sub .d{display:block;color:var(--dim);font-size:12px;line-height:1.35;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+pre.log{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;
+  max-height:340px;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;
+  white-space:pre-wrap;margin:0}
+.q{border-left:3px solid var(--accent);padding:8px 0 8px 12px;margin:10px 0}
+.q .meta{font-size:12px;color:var(--dim);margin-top:4px}
+a{color:var(--accent)}
+textarea{width:100%;min-height:110px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.av{white-space:pre-wrap;font:13.5px/1.6 ui-sans-serif,system-ui,sans-serif}
+.hide{display:none}
+.stat{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:7px 0}
+.stat:last-child{border:0}
+/* One numbered step per row. The stages used to be a single wrapped row of buttons
+   numbered 1-6, which read as a straight sequence -- but two of the steps were on a
+   different tab, so the run left the list twice without saying so. A vertical list
+   makes the handoffs part of the sequence instead of a detour. */
+.step{display:flex;gap:12px;align-items:flex-start;padding:10px 0;
+      border-bottom:1px solid var(--line)}
+.step:last-child{border:0}
+.step .no{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);
+  color:var(--dim);font-size:12px;line-height:20px;text-align:center;margin-top:3px}
+.step .body{flex:1 1 auto;min-width:0}
+.step .body > .row{margin-bottom:0}
+.step.handoff{background:var(--bg);border-radius:9px;padding:12px;
+  border:1px dashed var(--line);margin:6px 0}
+.step.handoff .no{border-style:dashed}
+</style>
+</head>
+<body>
+<header>
+  <h1>Reddit customer research</h1>
+  <select id="market"></select>
+  <span id="running" class="pill run hide"></span>
+  <nav>
+    <button data-t="setup" class="on">Setup</button>
+    <button data-t="subs">Subreddits</button>
+    <button data-t="run">Run</button>
+    <button data-t="results">Results</button>
+  </nav>
+</header>
+<main>
+
+<section id="t-setup">
+  <div class="card">
+    <h2>Where this market is up to</h2>
+    <div id="status" class="muted tiny">loading…</div>
+  </div>
+  <div class="card">
+    <h2>What this market looks for</h2>
+    <div id="config" class="tiny muted">loading…</div>
+    <p class="tiny muted" style="margin-bottom:0">
+      Edit <code>markets/&lt;name&gt;.json</code> to change any of this. The command line and
+      this page read the same file.</p>
+  </div>
+</section>
+
+<section id="t-subs" class="hide">
+  <div class="card">
+    <h2>Which subreddits to read</h2>
+    <p class="tiny muted">A name search cannot tell r/short from r/Shortsqueeze, and it will
+      never find r/ScienceBasedParenting from the word “height”. This is where your knowledge
+      of the market goes in. Tick what belongs, then save.</p>
+    <div class="row" style="margin-bottom:12px">
+      <button id="proposeSubs">Find candidate subreddits</button>
+      <button class="primary" id="saveSubs">Save my choices</button>
+      <span id="subsMsg" class="tiny muted"></span>
+    </div>
+    <p id="subsState" class="tiny muted hide"></p>
+    <pre class="log hide" id="proposeLog" style="max-height:150px"></pre>
+    <h3>Whole subreddit is on topic — every post is read</h3>
+    <div id="wholesale" class="grid"></div>
+    <h3>Broad subreddit — only posts matching your terms</h3>
+    <div id="keyword" class="grid"></div>
+    <h3>Not used — tick to include</h3>
+    <div id="rejected" class="grid"></div>
+  </div>
+</section>
+
+<section id="t-run" class="hide">
+  <div class="card">
+    <h2>Run</h2>
+    <p class="tiny muted">Press these in order, top to bottom. A run keeps going if you close
+      this page, so a two-hour download is safe to walk away from.</p>
+    <p class="tiny muted"><b>Nothing here calls an AI.</b> Steps 4 and 6 only write the
+      questions. Steps 5 and 7 are where you take them to ChatGPT or Claude yourself and bring
+      the answers back — no account, no API key, no spend.</p>
+    <div id="stages"></div>
+    <p class="tiny muted" style="margin-top:10px">
+      <label>Steps 4 and 6 read the best
+        <input id="top" type="number" min="0" step="50" value="600"
+               style="width:6em;padding:2px 4px">
+        comments</label>
+      &nbsp;<span class="muted">(0 = read everything)</span><br>
+      The AI reads a <b>sample</b>, picked by length and shared out evenly across speaker
+      types so no voice is starved. Reading everything is honest but slow: on this corpus
+      it is 13,912 comments and roughly 50 pastes instead of 16 (4 in step 5, 12 in step 7).
+      <b>Whatever you choose is recorded in <code>run-manifest.json</code></b> so the run
+      can be reproduced.
+    </p>
+  </div>
+  <div class="card">
+    <h2>Progress <span id="logStage" class="muted tiny"></span></h2>
+    <pre class="log" id="log">pick a stage above</pre>
+  </div>
+</section>
+
+<section id="t-results" class="hide">
+  <div class="card">
+    <h2>Avatars</h2>
+    <div id="avatarList" class="row" style="margin-bottom:10px"></div>
+    <div id="avatar" class="av muted">no avatars yet — run the pipeline first</div>
+  </div>
+  <div class="card">
+    <h2>Search the corpus</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="q" placeholder="search words in comments…" style="flex:1;min-width:220px">
+      <select id="spk"><option value="">any speaker</option></select>
+      <select id="src">
+        <option value="relevant">all relevant</option>
+        <option value="relevant2">AI-filtered</option>
+        <option value="quotes">quotes used in avatars</option>
+      </select>
+      <button id="search" class="primary">Search</button>
+    </div>
+    <div id="corpusMsg" class="tiny muted"></div>
+    <div id="corpus"></div>
+  </div>
+</section>
+
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const api = (p, o) => fetch(p, o).then(r => r.json());
+let MARKET = "", TAB = "setup", logTimer = null, curStage = "";
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  TAB = b.dataset.t;
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["setup","subs","run","results"].forEach(t =>
+    $("#t-" + t).classList.toggle("hide", t !== TAB));
+  if (TAB === "subs") loadSubs();
+  if (TAB === "results") loadResults();
+});
+
+const STEPS = [
+  {stage:"discover",  label:"Find threads",             note:"searches the subreddits you ticked"},
+  {stage:"fetch",     label:"Download comments",        note:"the long one — safe to walk away from"},
+  {stage:"report",    label:"Sort and filter",          note:"word filter, no AI"},
+  {stage:"relevance", label:"Prepare filter questions", note:"writes the files for step 5"},
+  {stage:"relevance", handoff:true, label:"Take them to ChatGPT",
+   note:"Download the zip, paste each file into ChatGPT or Claude, save each reply, then upload them all back here."},
+  {stage:"extract",   label:"Prepare extract questions", note:"writes the files for step 7"},
+  {stage:"extract",   handoff:true, label:"Take them to ChatGPT",
+   note:"Same again — more files this time, because each answer is much longer."},
+  {stage:"avatars",   label:"Build avatars",            note:"groups them and checks every quote"}
+];
+
+async function boot() {
+  const m = await api("/api/markets");
+  $("#market").innerHTML = m.markets.map(x => {
+    const n = (m.progress || {})[x] || 0;
+    return `<option value="${x}">${x}${n ? "" : "  (not run yet)"}</option>`;
+  }).join("");
+  MARKET = m.markets[0] || "";
+  $("#market").onchange = e => { MARKET = e.target.value; refresh(); };
+  // One list, 1..8, in the order they are actually pressed. Steps 5 and 7 are not
+  // stages -- they are the two points where the work leaves this machine for an AI and
+  // comes back. They used to live on a separate tab, which is what made a six-button
+  // list quietly a ten-step process.
+  $("#stages").innerHTML = STEPS.map((st, i) => {
+    const n = `<div class="no">${i + 1}</div>`;
+    if (st.handoff) return `
+      <div class="step handoff">${n}<div class="body">
+        <b>${st.label}</b>
+        <div class="tiny muted" style="margin:2px 0 8px">${st.note}</div>
+        <div class="row">
+          <button data-dl="${st.stage}">⬇ Download the questions (.zip)</button>
+          <button data-ul="${st.stage}">⬆ Upload the answers (.json)</button>
+          <span class="tiny muted" id="hm-${st.stage}"></span>
+        </div>
+        <input type="file" class="hide" id="fi-${st.stage}" multiple accept=".json,application/json">
+      </div></div>`;
+    return `<div class="step">${n}<div class="body"><div class="row">
+        <button data-s="${st.stage}">${st.label}</button>
+        <span class="tiny muted">${st.note}</span>
+      </div></div></div>`;
+  }).join("");
+  document.querySelectorAll("#stages button[data-s]").forEach(b =>
+    b.onclick = () => runStage(b.dataset.s));
+  document.querySelectorAll("#stages button[data-dl]").forEach(b =>
+    b.onclick = () => downloadBatches(b.dataset.dl));
+  document.querySelectorAll("#stages button[data-ul]").forEach(b =>
+    b.onclick = () => $("#fi-" + b.dataset.ul).click());
+  STEPS.filter(x => x.handoff).forEach(st => {
+    $("#fi-" + st.stage).onchange = e => uploadReplies(st.stage, e.target.files);
+  });
+  refresh();
+  setInterval(pollStatus, 4000);
+}
+
+async function refresh(){ await pollStatus(); loadConfig(); }
+
+async function pollStatus() {
+  if (!MARKET) return;
+  const s = await api(`/api/status?market=${MARKET}`);
+  $("#status").innerHTML = [
+    ["Subreddit list chosen", s.subs ? "yes" : "not yet"],
+    ["Threads found", s.threads ? "yes" : "not yet"],
+    ["Comments downloaded", s.comments ? "yes" : "not yet"],
+    ["Comments passing the word filter", s.relevant.toLocaleString()],
+    ["Comments passing the AI filter", s.relevant2.toLocaleString()],
+    ["Comments turned into research", s.extracted.toLocaleString()],
+    ["Quotes with a link back to Reddit", s.quotes.toLocaleString()],
+    ["Avatars", s.avatars]
+  ].map(([k,v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("")
+   + (s.shortfall ? `<div class="stat"><span>&#9888; Comments asked about with no answer
+       back</span><b>${s.shortfall}</b></div>
+       <p class="tiny muted">The AI skipped these. Re-run step 5 and paste the answers
+       again before trusting the avatars &mdash; whichever speaker type they belong to is
+       under-represented.</p>` : "");
+  const r = $("#running");
+  if (s.running.length) { r.textContent = "running: " + s.running.join(", "); r.classList.remove("hide"); }
+  else r.classList.add("hide");
+}
+
+async function loadConfig() {
+  const c = await api(`/api/config?market=${MARKET}`);
+  if (!c || !c.label) return $("#config").textContent = "no config";
+  $("#config").innerHTML = `
+    <div class="stat"><span>Market</span><b>${c.label}</b></div>
+    <div class="stat"><span>Words used to find threads</span><b>${(c.thread_terms||[]).join(", ")}</b></div>
+    <div class="stat"><span>Who it looks for</span><b>${Object.keys(c.speaker||{}).join(" · ")}</b></div>
+    <div class="stat"><span>Reads posts back to</span><b>${c.since||"—"}</b></div>`;
+}
+
+async function loadSubs() {
+  const s = await api(`/api/subs?market=${MARKET}`);
+  if (!s || !s.wholesale) {
+    $("#wholesale").innerHTML = `<p class="muted tiny">
+      <b>${MARKET}</b> has not been run yet, so there is no subreddit list to show.<br>
+      Press <b>Find candidate subreddits</b> above — it searches Reddit and comes back
+      here with a list to tick.</p>`;
+    $("#keyword").innerHTML = $("#rejected").innerHTML = ""; return;
+  }
+  const esc = t => (t||"").replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]));
+  const box = (arr, sec) => arr.map(x => {
+    const meta = [x.members ? x.members + " members" : "", esc(x.note)]
+      .filter(Boolean).join(" · ");
+    return `<label class="sub" title="${esc(x.note)}">
+      <input type="checkbox" data-sec="${sec}" data-n="${x.name}"
+        ${sec !== "rejected" ? "checked" : ""}>
+      <span><span class="n">r/${x.name}</span>${meta ? `<span class="d">${meta}</span>` : ""}</span>
+    </label>`;}).join("");
+  const st = $("#subsState"), btn = $("#proposeSubs");
+  if (s.saved) {
+    // The button used to dump "C:\...\subs.txt already exists" from the CLI into the log
+    // box. That is the tool's internals, not an answer to the question the page asks.
+    st.innerHTML = `<b>Your saved list</b> — ${s.wholesale.length} whole, `
+      + `${s.keyword.length} broad, ${s.rejected.length} not used. `
+      + `Saved ${s.saved_at}. Ticking below and pressing Save updates it.`;
+    st.classList.remove("hide");
+    btn.textContent = "Search again for new ones";
+    btn.title = "Replaces the saved list. Your ticks are lost.";
+  } else {
+    st.classList.add("hide");
+    btn.textContent = "Find candidate subreddits";
+    btn.title = "";
+  }
+  $("#wholesale").innerHTML = box(s.wholesale, "wholesale") || `<p class="muted tiny">none</p>`;
+  $("#keyword").innerHTML  = box(s.keyword, "keyword")   || `<p class="muted tiny">none</p>`;
+  $("#rejected").innerHTML = box(s.rejected, "rejected") || `<p class="muted tiny">none</p>`;
+}
+
+$("#proposeSubs").onclick = async () => {
+  const btn = $("#proposeSubs"), log = $("#proposeLog");
+  const again = btn.textContent.indexOf("again") >= 0;
+  if (again && !confirm("This searches Reddit again and REPLACES your saved list. "
+      + "Everything you have ticked will be lost. Continue?")) return;
+  btn.disabled = true; btn.textContent = "searching Reddit…"; log.classList.remove("hide");
+  await api("/api/run", {method:"POST",
+    body: JSON.stringify({market: MARKET, stage:"map", force: again})});
+  const t = setInterval(async () => {
+    const l = await api(`/api/log?market=${MARKET}&stage=map`);
+    log.textContent = l.lines.slice(-12).join(String.fromCharCode(10)) || "(working)";
+    if (!l.running) {
+      clearInterval(t); btn.disabled = false;
+      loadSubs();
+    }
+  }, 1500);
+};
+
+$("#saveSubs").onclick = async () => {
+  const pick = sec => [...document.querySelectorAll(`input[data-sec="${sec}"]`)]
+    .filter(i => i.checked).map(i => i.dataset.n);
+  const drop = sec => [...document.querySelectorAll(`input[data-sec="${sec}"]`)]
+    .filter(i => !i.checked).map(i => i.dataset.n);
+  const body = {
+    market: MARKET,
+    wholesale: pick("wholesale"),
+    keyword: [...pick("keyword"), ...pick("rejected")],
+    rejected: [...drop("wholesale"), ...drop("keyword"), ...drop("rejected")]
+  };
+  await api("/api/subs", {method:"POST", body: JSON.stringify(body)});
+  $("#subsMsg").textContent = `saved — ${body.wholesale.length} whole, ${body.keyword.length} keyword`;
+  loadSubs();
+};
+
+async function runStage(stage) {
+  curStage = stage;
+  $("#logStage").textContent = "— " + stage;
+  // Sent for every stage; ui.py applies it only to relevance and extract.
+  const topEl = $("#top");
+  const top = topEl ? parseInt(topEl.value, 10) : 0;
+  const r = await api("/api/run", {method:"POST",
+    body: JSON.stringify({market: MARKET, stage, top: (top > 0 ? top : 0)})});
+  if (r.error || r.ok === false) $("#log").textContent = "could not start: " + (r.error || "already running");
+  if (logTimer) clearInterval(logTimer);
+  logTimer = setInterval(pollLog, 2000); pollLog();
+}
+
+async function pollLog() {
+  if (!curStage) return;
+  const l = await api(`/api/log?market=${MARKET}&stage=${curStage}`);
+  $("#log").textContent = l.lines.join("\n") || "(waiting…)";
+  $("#log").scrollTop = $("#log").scrollHeight;
+  if (!l.running && logTimer) { clearInterval(logTimer); logTimer = null; pollStatus(); }
+}
+
+function downloadBatches(stage) {
+  // Straight to the endpoint rather than fetch+blob: the browser's own download
+  // handling already does the right thing with Content-Disposition, and a blob URL
+  // here would only add a thing to revoke.
+  window.location = `/api/download?stage=${stage}`;
+}
+
+async function uploadReplies(stage, fileList) {
+  const files = [...fileList];
+  if (!files.length) return;
+  const msg = $("#hm-" + stage);
+  const bs = (await api(`/api/batches?stage=${stage}`)).batches;
+  const expected = bs.length;
+  const done = bs.filter(b => b.done).length;
+  // A partial upload is the repair path, not a mistake: --collect stops the run when the
+  // model skipped rows and tells you to re-paste just those batches. So ask WHICH batch
+  // this is rather than treating a short upload as an error.
+  let start = 1;
+  if (expected && files.length < expected) {
+    const ans = prompt(
+      `${files.length} file(s) for ${expected} batches.
+
+`
+    + `Which batch number does the FIRST file answer?
+`
+    + `(1 = a fresh full run · ${done} answer(s) already saved)
+
+`
+    + `Leave as 1 and press OK only if you are replacing everything.`, "1");
+    if (ans === null) return;
+    start = Math.max(1, parseInt(ans, 10) || 1);
+  }
+  msg.textContent = "reading…";
+  const texts = await Promise.all(files.map(f => f.text()));
+  // The server names these itself. A reply saved out of ChatGPT as "chat.json" does not
+  // match the <stage>-*.json glob the collector uses, and would go missing without a
+  // word -- so what the browser called the file is deliberately not trusted here.
+  const r = await api("/api/upload", {method:"POST", body: JSON.stringify({
+    stage, files: texts, start})});
+  const bad = (r.results || []).filter(x => !x.ok);
+  msg.textContent = `${r.on_disk} of ${r.expected || files.length} answered`
+    + (r.replaced_all ? "" : " (topped up)")
+    + (bad.length ? ` · ${bad.length} rejected: ${bad[0].error}` : "");
+  if (!r.saved) return;
+  if (r.expected && r.on_disk < r.expected) {
+    msg.textContent += " — upload the rest before this step can finish";
+    return;
+  }
+  // Reading them in is the step that had no button at all, so a run started in the
+  // browser could not be finished in the browser. It fires on its own; the log lands in
+  // the Progress pane below like any other stage.
+  msg.textContent += " — reading them in…";
+  runStage(stage + "-collect");
+}
+
+async function loadResults() {
+  const a = await api(`/api/avatars?market=${MARKET}`);
+  if (!a.avatars.length) { $("#avatarList").innerHTML = ""; return; }
+  $("#avatarList").innerHTML = a.avatars.map((x,i) =>
+    `<button data-a="${i}">${x.name.replace(/^\d+-/,"").replace(/-/g," ")}</button>`).join("");
+  window.__av = a.avatars;
+  document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => show(+b.dataset.a));
+  show(0);
+  const spk = new Set();
+  const c = await api(`/api/corpus?market=${MARKET}&limit=1`);
+  $("#spk").innerHTML = `<option value="">any speaker</option>` +
+    ["parent_of_child","self_short","other_observer","clinician","other"]
+      .map(s => `<option>${s}</option>`).join("");
+}
+
+function show(i) {
+  const md = window.__av[i].text;
+  // links stay clickable; everything else renders as written
+  $("#avatar").innerHTML = md
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/\[source\]\((https?:[^)]+)\)/g,'<a href="$1" target="_blank">open on Reddit →</a>')
+    .replace(/^# (.*)$/gm,'<h2 style="font-size:17px">$1</h2>')
+    .replace(/^## (.*)$/gm,'<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")
+    .replace(/`([^`]+)`/g,'<code>$1</code>');
+  $("#avatar").classList.remove("muted");
+}
+
+$("#search").onclick = async () => {
+  const p = new URLSearchParams({market: MARKET, q: $("#q").value,
+    speaker: $("#spk").value, source: $("#src").value, limit: 60});
+  const r = await api("/api/corpus?" + p);
+  $("#corpusMsg").textContent = `${r.matched.toLocaleString()} matched · showing ${r.rows.length}`;
+  $("#corpus").innerHTML = r.rows.map(x => `
+    <div class="q">${x.body.replace(/</g,"&lt;")}
+      <div class="meta">r/${x.subreddit} · ${x.date} · ${x.speaker || "—"} ·
+      <a href="${x.permalink}" target="_blank">open on Reddit →</a></div></div>`).join("")
+    || `<p class="muted tiny">nothing matched</p>`;
+};
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") $("#search").click(); });
+
+boot();
+</script>
+</body>
+</html>

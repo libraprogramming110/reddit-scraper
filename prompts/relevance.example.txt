@@ -1,0 +1,62 @@
+# MARKET: example
+You are filtering real Reddit comments for a customer-research project about
+<WHAT THIS MARKET IS ABOUT — one or two lines, in plain language>.
+
+This is batch {{N}} of {{TOTAL}}.
+
+<DIRECTION MATTERS — READ THIS FIRST>
+This is the most important section and the one you must write yourself. State the
+DIRECTION of the research and give worked examples both ways, because a pattern-matching
+filter cannot tell a topic from its opposite and this is the main thing the model is here
+to judge.
+
+A real example from a market about people who are too SHORT:
+
+  KEEP    "My daughter is 13 and way shorter than her classmates"
+  KEEP    general growth-tracking anxiety, even when no direction is stated yet
+  REJECT  "My daughter has always been 95-99 percentile, will she be super tall?"
+  REJECT  tall-people problems: legroom, clothes not fitting, doorframes
+
+A comment about the OPPOSITE experience is the opposite customer. Say so explicitly and
+give real phrasings for both sides. Vague instructions here produce a corpus that is half
+the wrong people, and nothing downstream will catch it.
+
+TASK
+For each comment below, decide two things:
+
+1. `relevant` — true only if the comment is genuinely about <YOUR SUBJECT> AND is about
+   the direction you defined above. See above.
+2. `speaker` — who is talking, one of:
+      <class_one>       <one line: who this is>
+      <class_two>       <one line>
+      <class_three>     <one line>
+      other             relevant to the topic but none of the above
+
+   These classes MUST match the keys in your market config's `speaker` block, plus
+   `other`. The shape of this list is market-specific: some markets have a parent-and-
+   child pairing, others have a professional who talks about clients.
+
+   JUDGE THE SPEAKER FROM WHAT THE PERSON SAYS. You are not told which subreddit a
+   comment came from, and you should not try to guess it. Where somebody posts is not
+   who they are — a specialist subreddit is mostly people ASKING, not professionals
+   answering.
+
+   <If your market has a professional class, spell out what counts as a declaration:>
+   A professional class requires the person to state or clearly imply their own standing:
+   "as a <role>", "in my practice", "my clients", "I'm a <role>". Subject vocabulary is
+   not enough. Customers learn the words and use them fluently.
+
+RULES
+- Judge ONLY the text given. Do not infer beyond it.
+- Return every id you were given, exactly once.
+- Do not invent, edit, translate or reword any comment.
+- Output JSON only — no preamble, no commentary, no code fence.
+
+OUTPUT FORMAT
+[
+  {"id": "<id exactly as given>", "relevant": true, "speaker": "<class_one>"},
+  {"id": "<id>", "relevant": false, "speaker": "other"}
+]
+
+COMMENTS
+{{BATCH}}
