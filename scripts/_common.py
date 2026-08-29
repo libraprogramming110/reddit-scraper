@@ -15,6 +15,7 @@ Design notes carried over from the original build:
 
 import hashlib
 import html
+import http.client
 import json
 import os
 import re
@@ -377,7 +378,22 @@ def fetch(url, source, max_retries=5, use_cache=True, max_422=2):
                 continue
             print(f"    [HTTP {e.code}] giving up: {url[:80]}")
             return None
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+        # OSError, not URLError. MEASURED FAILURE, 2026-08-29: a quietude discover.py sweep
+        # died at keyword subreddit 10 of 22 after 2.5 hours on
+        #   ConnectionResetError: [WinError 10054] connection forcibly closed by the remote host
+        # raised from inside r.read() -- AFTER urlopen() had already returned a response.
+        # urllib only wraps failures while ESTABLISHING a connection; once the response
+        # object exists, a mid-body drop comes straight up through http.client/socket/ssl
+        # with nothing wrapping it. And ConnectionResetError is NOT a URLError -- the two are
+        # SIBLINGS under OSError -- so it matched no handler, escaped fetch(), and killed the
+        # process, in flat contradiction of this function's own docstring ("one dead page must
+        # not kill the sweep"). OSError covers URLError and the whole socket family at once.
+        # IncompleteRead is listed separately because a truncated chunked body is the same
+        # failure with a different symptom and is NOT an OSError, so it would escape too.
+        # THE HTTPError CLAUSE ABOVE MUST STAY ABOVE THIS ONE: HTTPError subclasses URLError
+        # subclasses OSError, so if this clause ever moves first, every 422/429 silently loses
+        # its budget and its 4x backoff. That would be a worse bug than the one this fixes.
+        except (OSError, http.client.IncompleteRead, json.JSONDecodeError) as e:
             print(f"    [{type(e).__name__}] backoff {delay:.0f}s")
             time.sleep(delay)
             delay *= 2
